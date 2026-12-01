@@ -15,7 +15,8 @@ import {
 import { SimBanner } from '../components/SimBanner';
 import { StatusBadge } from '../components/StatusBadge';
 import { useApp } from '../context/AppContext';
-import { API_BASE, apiFetch, getAuthToken } from '../services/api';
+import { API_BASE, IS_DEMO_MODE, apiFetch, getAuthToken } from '../services/api';
+import { generateDemoCsv } from '../services/demoEngine';
 import type { Alert, Asset, EnergyRecord, EnvironmentalRecord, InventoryItem, SyncEvent, WorkOrder } from '../types';
 
 const REPORT_TYPES = [
@@ -79,14 +80,20 @@ export const AnalyticsPage: React.FC = () => {
   }, [reportType, selectedStation, fromDate, toDate]);
 
   const downloadCsv = async () => {
-    const token = getAuthToken();
-    const res = await fetch(
-      `${API_BASE}/api/analytics/export.csv?type=${reportType}&station=${selectedStation}`,
-      {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      }
-    );
-    const blob = await res.blob();
+    let blob: Blob;
+    if (IS_DEMO_MODE) {
+      const csvText = generateDemoCsv(reportType, selectedStation);
+      blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+    } else {
+      const token = getAuthToken();
+      const res = await fetch(
+        `${API_BASE}/api/analytics/export.csv?type=${reportType}&station=${selectedStation}`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        }
+      );
+      blob = await res.blob();
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

@@ -22,6 +22,7 @@ import {
   Zap
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { IS_DEMO_MODE } from '../services/api';
 import type { StationFilter } from '../types';
 
 const NAV_ITEMS = [
@@ -200,7 +201,7 @@ export const AppShell: React.FC = () => {
               </div>
 
               <span className="hidden xl:inline-flex items-center px-2 py-1 rounded bg-polar-arctic/10 border border-polar-arctic/30 text-[11px] font-medium text-polar-cyan">
-                SIMULATED / DEMO DATA
+                {IS_DEMO_MODE ? 'DEMO MODE • SIMULATED DATA' : 'SIMULATED / DEMO DATA'}
               </span>
             </div>
 

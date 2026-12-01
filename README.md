@@ -27,6 +27,11 @@ Developed as a working software prototype for **SIH26060** — Ministry of Earth
 
 ---
 
+## Deployment Architecture & Dual-Mode Operation
+
+- **Netlify Standalone Demo Mode (`https://polaris-dt-sih26060.netlify.app`)**: When `VITE_API_URL` is not configured on a hosted static domain, the frontend automatically operates in **Self-Contained Frontend Demo Mode** backed by `localStorage` and IndexedDB (`frontend/src/services/demoEngine.ts`), with SHA-256 demo credential verification, RBAC permission enforcement, live simulated telemetry ticks, and client-side CSV exports—eliminating `"Failed to fetch"` errors without requiring an external backend server.
+- **Local Full-Stack Mode (`npm run dev`)**: When running locally (`localhost`) or with `VITE_API_URL` configured, the frontend connects directly to the Express + Prisma + Socket.IO + Aedes MQTT backend (`backend/`).
+
 ## Quick Start (Local)
 
 ```bash

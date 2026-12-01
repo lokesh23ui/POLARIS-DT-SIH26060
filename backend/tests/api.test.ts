@@ -67,7 +67,7 @@ describe('POLARIS-DT Backend API & Simulator Integration', () => {
 
     const adminLogin = await api('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email: 'admin@ncpor-polaris.in', password: 'Polaris@2026' })
+      body: JSON.stringify({ email: 'admin@ncpor-polaris.in', password: 'Polaris#Admin26!Ops' })
     });
     assert.equal(adminLogin.status, 200);
     assert.ok(adminLogin.body.token);
@@ -75,23 +75,21 @@ describe('POLARIS-DT Backend API & Simulator Integration', () => {
 
     const viewerLogin = await api('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email: 'viewer@ncpor-polaris.in', password: 'Polaris@2026' })
+      body: JSON.stringify({ email: 'viewer@ncpor-polaris.in', password: 'Polaris#View26!Read' })
     });
     assert.equal(viewerLogin.status, 200);
     viewerToken = viewerLogin.body.token;
   });
 
-  it('enforces RBAC permissions on operational endpoints and verifies all 6 accounts', async () => {
+  it('enforces RBAC permissions on operational endpoints and verifies all 5 accounts', async () => {
     const accounts = [
-      { email: 'admin@ncpor-polaris.in', pass: 'Polaris@2026', role: 'Administrator' },
-      { email: 'ops@ncpor-polaris.in', pass: 'Polaris@2026', role: 'Operations Manager' },
-      { email: 'engineer@ncpor-polaris.in', pass: 'Polaris@2026', role: 'Station Engineer' },
-      { email: 'logistics@ncpor-polaris.in', pass: 'Polaris@2026', role: 'Logistics Manager' },
-      { email: 'viewer@ncpor-polaris.in', pass: 'Polaris@2026', role: 'Viewer' },
-      { email: 'judge-demo@ncpor-polaris.in', pass: 'Polaris#Judge26!Demo', role: 'Viewer' }
+      { email: 'admin@ncpor-polaris.in', pass: 'Polaris#Admin26!Ops', role: 'Administrator' },
+      { email: 'operations@ncpor-polaris.in', pass: 'Polaris#Ops26!Ctrl', role: 'Operations Manager' },
+      { email: 'engineer@ncpor-polaris.in', pass: 'Polaris#Eng26!Maint', role: 'Station Engineer' },
+      { email: 'logistics@ncpor-polaris.in', pass: 'Polaris#Log26!Supply', role: 'Logistics Manager' },
+      { email: 'viewer@ncpor-polaris.in', pass: 'Polaris#View26!Read', role: 'Viewer' }
     ];
 
-    let publicDemoToken = '';
     for (const acc of accounts) {
       const res = await api('/api/auth/login', {
         method: 'POST',
@@ -99,9 +97,6 @@ describe('POLARIS-DT Backend API & Simulator Integration', () => {
       });
       assert.equal(res.status, 200, `Expected login 200 for ${acc.email}`);
       assert.equal(res.body.user.role, acc.role);
-      if (acc.email === 'judge-demo@ncpor-polaris.in') {
-        publicDemoToken = res.body.token;
-      }
     }
 
     const viewerFault = await api(
@@ -114,14 +109,13 @@ describe('POLARIS-DT Backend API & Simulator Integration', () => {
     );
     assert.equal(viewerFault.status, 403);
 
-    // Public demo Viewer must be blocked from critical configuration & operational commands
     const demoCmd = await api(
       '/api/telemetry/commands',
       {
         method: 'POST',
         body: JSON.stringify({ stationCode: 'MAITRI', command: 'GENERATOR_STOP', confirmed: true })
       },
-      publicDemoToken
+      viewerToken
     );
     assert.equal(demoCmd.status, 403);
 
@@ -131,11 +125,11 @@ describe('POLARIS-DT Backend API & Simulator Integration', () => {
         method: 'POST',
         body: JSON.stringify({ stationCode: 'MAITRI', mode: 'OFFLINE' })
       },
-      publicDemoToken
+      viewerToken
     );
     assert.equal(demoConn.status, 403);
 
-    const demoUsers = await api('/api/auth/users', {}, publicDemoToken);
+    const demoUsers = await api('/api/auth/users', {}, viewerToken);
     assert.equal(demoUsers.status, 403);
   });
 

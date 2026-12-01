@@ -1,3 +1,4 @@
+import { handleDemoRequest } from './demoEngine';
 import { cacheSnapshot, enqueueOfflineEvent, getCachedSnapshot } from './offlineDb';
 import type { ConnectivityMode, StationCode } from '../types';
 
@@ -7,6 +8,7 @@ const isLocalHost =
   (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
 export const BACKEND_AVAILABLE = Boolean(configuredApiUrl) || isLocalHost;
+export const IS_DEMO_MODE = !BACKEND_AVAILABLE;
 export const API_BASE = configuredApiUrl || (isLocalHost ? 'http://localhost:4000' : '');
 
 let currentConnectivityMode: ConnectivityMode = 'NORMAL';
@@ -72,17 +74,15 @@ export async function apiFetch<T>(
     throw new OfflineQueuedError(eventId);
   }
 
-  const token = getAuthToken();
-  if (!BACKEND_AVAILABLE) {
+  if (IS_DEMO_MODE) {
+    const res = await handleDemoRequest<T>(path, options);
     if (method === 'GET') {
-      const cached = await getCachedSnapshot<T>(path);
-      if (cached) return cached.data;
+      await cacheSnapshot(path, res);
     }
-    throw new Error(
-      'Backend API service unavailable: this Netlify deployment hosts the static PWA frontend only. Configure VITE_API_URL with a running POLARIS-DT Node.js backend to enable sign-in and live telemetry.'
-    );
+    return res;
   }
 
+  const token = getAuthToken();
   const headers = new Headers(options.headers || {});
   if (!headers.has('Content-Type') && options.body) {
     headers.set('Content-Type', 'application/json');

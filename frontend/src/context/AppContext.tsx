@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { API_BASE, BACKEND_AVAILABLE, apiFetch, onOfflineQueueChange, setApiConnectivityMode } from '../services/api';
+import { API_BASE, BACKEND_AVAILABLE, IS_DEMO_MODE, apiFetch, onOfflineQueueChange, setApiConnectivityMode } from '../services/api';
+import { getDemoSessionUser, handleDemoRequest, stepDemoSimulation } from '../services/demoEngine';
 import {
   getQueuedEvents,
   getSyncMeta,
@@ -21,7 +22,7 @@ interface AppContextValue {
   user: AuthUser | null;
   token: string | null;
   authLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<AuthUser>;
   logout: () => Promise<void>;
   hasPermission: (perm: string) => boolean;
   selectedStation: StationFilter;
@@ -210,14 +211,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       } else if (mode === 'OFFLINE') {
         try {
-          await fetch(`${API_BASE}/api/sync/connectivity`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${localStorage.getItem('polaris_token') || ''}`
-            },
-            body: JSON.stringify({ stationCode: 'MAITRI', mode: 'OFFLINE' })
-          });
+          if (IS_DEMO_MODE) {
+            await handleDemoRequest('/api/sync/connectivity', {
+              method: 'POST',
+              body: JSON.stringify({ stationCode: 'MAITRI', mode: 'OFFLINE' })
+            });
+          } else {
+            await fetch(`${API_BASE}/api/sync/connectivity`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${localStorage.getItem('polaris_token') || ''}`
+              },
+              body: JSON.stringify({ stationCode: 'MAITRI', mode: 'OFFLINE' })
+            });
+          }
         } catch {
           // ignore
         }
@@ -249,6 +257,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Verify stored token on boot
   useEffect(() => {
     const checkSession = async () => {
+      if (IS_DEMO_MODE) {
+        const demoUser = getDemoSessionUser();
+        if (demoUser) {
+          setUser(demoUser);
+          if (!token) {
+            const restoredToken = `demo-jwt-${demoUser.id}`;
+            localStorage.setItem('polaris_token', restoredToken);
+            setToken(restoredToken);
+          }
+        }
+        setAuthLoading(false);
+        return;
+      }
+
       if (!token) {
         setAuthLoading(false);
         return;
@@ -267,10 +289,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void checkSession();
   }, [token]);
 
-  // Core data & WebSocket connection
+  // Core data & WebSocket (or Demo live simulation loop)
   useEffect(() => {
     if (!user) return;
     void refreshCoreData();
+
+    if (IS_DEMO_MODE) {
+      const speed = simulatorState?.speedMultiplier || 1;
+      const ms = Math.max(1200, Math.round(5000 / speed));
+      const timer = setInterval(() => {
+        if (currentModeRef.current !== 'OFFLINE' && simRunningRef.current) {
+          stepDemoSimulation();
+          void refreshCoreData();
+        }
+      }, ms);
+      return () => clearInterval(timer);
+    }
 
     const wsUrl = (import.meta.env.VITE_WS_URL || API_BASE).trim();
     if (!BACKEND_AVAILABLE || !wsUrl) return;
@@ -299,14 +333,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [user, refreshCoreData]);
+  }, [user, refreshCoreData, simulatorState?.speedMultiplier]);
 
   const currentModeRef = useRef<ConnectivityMode>(connectivityMode);
+  const simRunningRef = useRef<boolean>(true);
   useEffect(() => {
     currentModeRef.current = connectivityMode;
   }, [connectivityMode]);
+  useEffect(() => {
+    simRunningRef.current = simulatorState?.running ?? true;
+  }, [simulatorState?.running]);
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string): Promise<AuthUser> => {
     const res = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/login', {
       method: 'POST',
       allowOfflineQueue: false,
@@ -315,6 +353,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem('polaris_token', res.token);
     setToken(res.token);
     setUser(res.user);
+    return res.user;
   };
 
   const logout = async () => {

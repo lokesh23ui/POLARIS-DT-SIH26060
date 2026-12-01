@@ -79,49 +79,48 @@ async function main() {
     roles[r.name] = created.id;
   }
 
-  // 2. Demo Users (passwords hashed with bcrypt; documented in README/INSTALLATION/DEMO_LOGIN_CREDENTIALS only)
-  const demoPassHash = await bcrypt.hash('Polaris@2026', 10);
-  const publicDemoPassHash = await bcrypt.hash('Polaris#Judge26!Demo', 10);
+  // 2. Demo Users (5 distinct accounts with unique bcrypt-hashed passwords; documented in DEMO_LOGIN_CREDENTIALS.md)
+  const [adminHash, opsHash, engHash, logHash, viewHash] = await Promise.all([
+    bcrypt.hash('Polaris#Admin26!Ops', 10),
+    bcrypt.hash('Polaris#Ops26!Ctrl', 10),
+    bcrypt.hash('Polaris#Eng26!Maint', 10),
+    bcrypt.hash('Polaris#Log26!Supply', 10),
+    bcrypt.hash('Polaris#View26!Read', 10)
+  ]);
+
   const usersData = [
     {
       email: 'admin@ncpor-polaris.in',
       name: 'Dr. Arvind Kulkarni',
-      passwordHash: demoPassHash,
+      passwordHash: adminHash,
       roleId: roles['Administrator'],
       stationScope: 'ALL'
     },
     {
-      email: 'ops@ncpor-polaris.in',
+      email: 'operations@ncpor-polaris.in',
       name: 'Meera Nair',
-      passwordHash: demoPassHash,
+      passwordHash: opsHash,
       roleId: roles['Operations Manager'],
       stationScope: 'ALL'
     },
     {
       email: 'engineer@ncpor-polaris.in',
       name: 'Rohan Deshmukh',
-      passwordHash: demoPassHash,
+      passwordHash: engHash,
       roleId: roles['Station Engineer'],
       stationScope: 'ALL'
     },
     {
       email: 'logistics@ncpor-polaris.in',
       name: 'Capt. Vikram Rathore',
-      passwordHash: demoPassHash,
+      passwordHash: logHash,
       roleId: roles['Logistics Manager'],
       stationScope: 'ALL'
     },
     {
       email: 'viewer@ncpor-polaris.in',
       name: 'Ananya Sen',
-      passwordHash: demoPassHash,
-      roleId: roles['Viewer'],
-      stationScope: 'ALL'
-    },
-    {
-      email: 'judge-demo@ncpor-polaris.in',
-      name: 'Public Hackathon Demo (Read-Only)',
-      passwordHash: publicDemoPassHash,
+      passwordHash: viewHash,
       roleId: roles['Viewer'],
       stationScope: 'ALL'
     }

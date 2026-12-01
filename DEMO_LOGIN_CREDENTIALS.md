@@ -1,96 +1,60 @@
 # POLARIS-DT Demo Login Credentials Documentation
 
-**Project:** POLARIS-DT (`SIH26060` – Digital Platform for Efficient Remote Management of Indian Antarctic Research Stations)  
-**Scope:** Seeded Demonstration & Hackathon Evaluation Accounts (`MAITRI` & `BHARATI`)
+**Project:** POLARIS-DT (`SIH26060` – Polar Operations, Logistics, Asset & Research Infrastructure System – Digital Twin)  
+**Scope:** Five Role-Based Demonstration Accounts (`MAITRI` & `BHARATI`) — Demo Identities Only (Not Real NCPOR Accounts)
 
 ---
 
-## 1. Seeded Demonstration Accounts
+## 1. Verified Demo Accounts
 
-All passwords below are stored in the database exclusively as **bcrypt** hashes (`bcryptjs`, cost factor `10`) and are **never** embedded in frontend source code (`frontend/src/`).
+All five accounts below work identically in **both**:
+1. **Netlify Frontend Demo Mode** (`https://polaris-dt-sih26060.netlify.app/login` — verified via SHA-256 digests in [demoData.ts](frontend/src/services/demoData.ts), never storing plaintext passwords in frontend code).
+2. **Local Full-Stack Mode** (`http://localhost:5173/login` + Express/Prisma backend — stored as bcrypt hashes in [backend/prisma/seed.ts](backend/prisma/seed.ts)).
 
-| Role | Login ID | Demo Password | Permissions |
-| :--- | :--- | :--- | :--- |
-| **Viewer** *(Public Hackathon Demo — Recommended for Public Sharing)* | `judge-demo@ncpor-polaris.in` | `Polaris#Judge26!Demo` | `view` (strictly read-only across telemetry, 3D/2D Digital Twins, analytics, and architecture; blocked with HTTP `403` on all configuration, command, simulator, inventory, work order, and sync mutations) |
-| **Viewer** *(Internal Standard)* | `viewer@ncpor-polaris.in` | `Polaris@2026` | `view` (read-only telemetry, digital twin, and analytics access) |
-| **Logistics Manager** | `logistics@ncpor-polaris.in` | `Polaris@2026` | `view`, `acknowledge_alerts`, `manage_inventory`, `create_resupply` |
-| **Station Engineer** | `engineer@ncpor-polaris.in` | `Polaris@2026` | `view`, `acknowledge_alerts`, `resolve_alerts`, `manage_work_orders`, `configure_thresholds`, `run_simulator`, `send_commands` |
-| **Operations Manager** | `ops@ncpor-polaris.in` | `Polaris@2026` | `view`, `acknowledge_alerts`, `resolve_alerts`, `manage_work_orders`, `manage_inventory`, `create_resupply`, `configure_thresholds`, `run_simulator`, `send_commands`, `sync_manage` |
-| **Administrator** | `admin@ncpor-polaris.in` | `Polaris@2026` | `*` (full platform administration, RBAC user directory, security audit logs, and all operational modules) |
-
-> **Security Note:** Production secrets (`JWT_SECRET`, `DATABASE_URL`, external broker credentials) are omitted intentionally and managed solely via server-side environment variables (`backend/.env`).
+| Role | Login ID | Demo Password | Landing Route | Permissions |
+| :--- | :--- | :--- | :--- | :--- |
+| **Administrator** | `admin@ncpor-polaris.in` | `Polaris#Admin26!Ops` | `/` (Command Centre) | `*` (Full dashboard, user directory, audit logs, system configuration, reports, simulator, commands) |
+| **Operations Manager** | `operations@ncpor-polaris.in` | `Polaris#Ops26!Ctrl` | `/` (Command Centre) | `view`, `acknowledge_alerts`, `resolve_alerts`, `manage_work_orders`, `manage_inventory`, `create_resupply`, `configure_thresholds`, `run_simulator`, `send_commands`, `sync_manage` |
+| **Station Engineer** | `engineer@ncpor-polaris.in` | `Polaris#Eng26!Maint` | `/assets` (Assets & Maintenance) | `view`, `acknowledge_alerts`, `resolve_alerts`, `manage_work_orders`, `configure_thresholds`, `run_simulator`, `send_commands` |
+| **Logistics Manager** | `logistics@ncpor-polaris.in` | `Polaris#Log26!Supply` | `/logistics` (Logistics & Inventory) | `view`, `acknowledge_alerts`, `manage_inventory`, `create_resupply` |
+| **Viewer** *(Recommended for Public Judge Read-Only Access)* | `viewer@ncpor-polaris.in` | `Polaris#View26!Read` | `/` (Command Centre) | `view` (Strictly read-only; blocked with `403` on all configuration, command, simulator, inventory, work order, and sync mutations) |
 
 ---
 
 ## 2. Login URL & Account Status
 
-- **Local Development Login URL:** `http://localhost:5173/login` (API endpoint: `POST http://localhost:4000/api/auth/login`)
-- **Deployed Frontend Login URL:** `<your-netlify-site-url>/login` (configured via `VITE_API_URL`)
-- **Account Status:** All 6 accounts listed above are **Active** (`isActive: true`) with `stationScope: "ALL"` (covering both `MAITRI` and `BHARATI`) as defined in [backend/prisma/seed.ts](backend/prisma/seed.ts).
+- **Public Netlify URL:** `https://polaris-dt-sih26060.netlify.app/login`
+- **Local Development URL:** `http://localhost:5173/login`
+- **Account Status:** All 5 demo accounts are **Active** (`isActive: true`) across both `MAITRI` and `BHARATI`.
 
 ---
 
 ## 3. Recommended Account for Hackathon Judges
 
-- **For Public / Unattended Hackathon Demonstrations (Safest):**  
-  Use **`judge-demo@ncpor-polaris.in`** (`Polaris#Judge26!Demo`).  
-  This restricted `Viewer` account lets judges explore the Command Centre, interactive 3D/2D Digital Twins for Maitri & Bharati, Energy & Environmental charts, Asset Registry, Inventory forecasts, Analytics CSV exports, and System Architecture while strictly blocking (`HTTP 403`) any critical configuration changes, simulator fault injections, remote commands, or database mutations.
-
-- **For Guided Live Incident Demonstrations (Fault Injection / Offline Sync / Work Orders):**  
-  When an authorized team member is presenting live incident injection (e.g., `GENERATOR_FAILURE` or `OFFLINE` store-and-forward sync) or operational workflows, use **`ops@ncpor-polaris.in`** (`Operations Manager`) or **`engineer@ncpor-polaris.in`** (`Station Engineer`) in a controlled demo session, and rotate or re-seed credentials afterward. Do not share the `Administrator` account publicly.
+- **Read-Only Evaluation:** Share **`viewer@ncpor-polaris.in`** (`Polaris#View26!Read`) for safe read-only exploration of dashboards, 3D/2D Digital Twins, charts, and reports.
+- **Interactive Role Demos:** Use **`operations@ncpor-polaris.in`**, **`engineer@ncpor-polaris.in`**, or **`logistics@ncpor-polaris.in`** to demonstrate fault injection, work orders, inventory IN/OUT, and alert resolution, or **`admin@ncpor-polaris.in`** for full RBAC & audit log inspection.
 
 ---
 
-## 4. Login Instructions
+## 4. Login & Session Persistence Instructions
 
-1. Ensure the backend (`npm --prefix backend run start` or `npm run dev`) and frontend (`http://localhost:5173`) are running, with the database seeded (`npm run db:seed`).
-2. Open **`/login`** in your browser.
-3. Enter the **Login ID** (email) and **Demo Password** from the table above.
-4. Click **Access Operations Console**.
-5. Upon authentication, the backend issues a signed `12h` JWT Bearer token containing the user's RBAC role and permission scopes, and records `LOGIN_SUCCESS` in `AuditLog`.
-
----
-
-## 5. Password Reset & Rotation Instructions
-
-### Option A: Authenticated Self-Service Rotation (`POST /api/auth/change-password`)
-Any authenticated user can rotate their own password (minimum 8 characters) via the API:
-
-```bash
-curl -X POST http://localhost:4000/api/auth/change-password \
-  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \
-  -H "Content-Type: application/json" \
-  -d '{"currentPassword":"<CURRENT_PASSWORD>","newPassword":"<NEW_STRONG_PASSWORD>"}'
-```
-
-The backend verifies the current password against the stored bcrypt hash, writes a new bcrypt hash (`cost = 10`) to the `User` table, and logs `PASSWORD_CHANGED` in `AuditLog`.
-
-### Option B: Local / Prototype Database Reset via Seed Script
-If a demo password is forgotten or needs to be restored to the documented baseline in development:
-1. Update password values if desired in `backend/prisma/seed.ts`.
-2. Run:
-   ```bash
-   npm run db:seed
-   ```
-   *(Note: `seed.ts` resets demonstration tables and re-hashes all seeded passwords using `bcryptjs`; do not run `seed.ts` against a live production database with real operational records.)*
+1. Open `https://polaris-dt-sih26060.netlify.app/login`.
+2. Enter the **Operator Email** and **Demo Password** from the table above (click the eye icon to toggle password visibility if needed).
+3. Click **Access Operations Console**.
+4. You will be redirected to your role-specific dashboard. Browser refreshes preserve the active session (`12h` expiry); click the header Sign Out button to clear the session.
 
 ---
 
-## 6. Verification & Security Audit Summary
+## 5. Password Reset / State Reset Instructions
 
-Authenticated login and RBAC authorization were verified via automated integration tests (`backend/tests/api.test.ts` via `npm test`) against the live Express + Prisma application:
+- **Netlify Frontend Demo Mode:** Demo data and session state are stored in browser `localStorage` (`polaris_demo_state_v1`, `polaris_demo_session_v1`). Clearing site data resets the demo dataset to nominal baseline; updating a demo password requires updating its SHA-256 digest in `frontend/src/services/demoData.ts` and `backend/prisma/seed.ts`.
+- **Full-Stack Backend Mode:** Authenticated users can rotate their password via `POST /api/auth/change-password`, or developers can reset local SQLite demo data with `npm run db:seed`.
 
-- **All 6 accounts verified (`POST /api/auth/login` -> `HTTP 200`):**
-  - `admin@ncpor-polaris.in` (`Administrator`)
-  - `ops@ncpor-polaris.in` (`Operations Manager`)
-  - `engineer@ncpor-polaris.in` (`Station Engineer`)
-  - `logistics@ncpor-polaris.in` (`Logistics Manager`)
-  - `viewer@ncpor-polaris.in` (`Viewer`)
-  - `judge-demo@ncpor-polaris.in` (`Viewer` — Public Hackathon Demo)
-- **Invalid credentials check:** Rejected with `HTTP 401` and logged as `LOGIN_FAILED` in `AuditLog`.
-- **RBAC isolation verified (`HTTP 403` for `Viewer` / `judge-demo@ncpor-polaris.in`):**
-  - Blocked from `POST /api/simulator/inject-fault` (`403`)
-  - Blocked from `POST /api/telemetry/commands` (`403`)
-  - Blocked from `POST /api/sync/connectivity` (`403`)
-  - Blocked from `GET /api/auth/users` (`403`)
-- **Frontend source check:** No passwords or JWT secrets exist in `frontend/src/`.
+---
+
+## 6. Verification Confirmation
+
+Verified via automated tests (`npm test`: **7/7** backend integration tests + **3/3** frontend Demo Engine tests) and live Playwright browser testing against `https://polaris-dt-sih26060.netlify.app`:
+- All 5 demo accounts authenticate cleanly and receive their exact assigned role.
+- Invalid passwords are rejected with `"Invalid email or password"`.
+- `Viewer` role is blocked (`403`) from simulator fault injection, remote commands, connectivity changes, and user directory endpoints.

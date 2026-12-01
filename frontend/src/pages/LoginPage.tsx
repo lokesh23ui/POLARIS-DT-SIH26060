@@ -1,24 +1,41 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, Lock, ShieldAlert } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, FlaskConical, Lock, ShieldAlert } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { BACKEND_AVAILABLE } from '../services/api';
+import { IS_DEMO_MODE } from '../services/api';
+
+export function getRoleHomeRoute(role: string): string {
+  if (role === 'Station Engineer') return '/assets';
+  if (role === 'Logistics Manager') return '/logistics';
+  return '/';
+}
 
 export const LoginPage: React.FC = () => {
-  const { login } = useApp();
+  const { login, user } = useApp();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      navigate(getRoleHomeRoute(user.role), { replace: true });
+    }
+  }, [user, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
+    setSuccessMsg(null);
     setSubmitting(true);
     try {
-      await login(email, password);
-      navigate('/');
+      const loggedIn = await login(email, password);
+      setSuccessMsg(`Authenticated as ${loggedIn.name} (${loggedIn.role}). Opening console...`);
+      navigate(getRoleHomeRoute(loggedIn.role), { replace: true });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -36,7 +53,7 @@ export const LoginPage: React.FC = () => {
           <div>
             <h1 className="text-xl font-bold tracking-wide text-polar-ice">POLARIS-DT</h1>
             <p className="text-xs text-polar-frost">
-              Polar Operations, Logistics, Asset & Research Infrastructure System
+              Polar Operations, Logistics, Asset &amp; Research Infrastructure System
             </p>
           </div>
         </div>
@@ -49,17 +66,16 @@ export const LoginPage: React.FC = () => {
           </p>
         </div>
 
-        {!BACKEND_AVAILABLE && (
+        {IS_DEMO_MODE && (
           <div
             role="status"
-            className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/40 text-xs text-amber-200 flex items-start gap-2.5"
+            className="p-3 rounded-lg bg-polar-arctic/10 border border-polar-arctic/35 text-xs text-polar-ice/90 flex items-start gap-2.5"
           >
-            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <div className="font-semibold">Backend Service Unavailable (Static Hosting Mode)</div>
-              <p className="text-amber-100/85 leading-relaxed">
-                This Netlify site currently serves the static PWA frontend only (`VITE_API_URL` is not configured).
-                Authentication, PostgreSQL/SQLite persistence, WebSockets, MQTT telemetry, and simulator APIs require the separate Node.js backend service.
+            <FlaskConical className="w-4 h-4 text-polar-cyan shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <div className="font-semibold text-polar-cyan">Frontend Demo Mode Active (Self-Contained)</div>
+              <p className="text-polar-frost leading-relaxed">
+                Running with browser-persisted demo accounts, RBAC enforcement, and simulated station telemetry — no external backend server required.
               </p>
             </div>
           </div>
@@ -74,26 +90,45 @@ export const LoginPage: React.FC = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="operator@ncpor-polaris.in"
+              autoComplete="username"
               className="w-full px-3 py-2 rounded-lg bg-polar-bg border border-polar-border text-sm text-polar-ice focus:outline-none focus:border-polar-arctic"
             />
           </div>
 
           <div>
             <label className="block text-xs font-medium text-polar-frost mb-1.5">Password</label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter authorized password"
-              className="w-full px-3 py-2 rounded-lg bg-polar-bg border border-polar-border text-sm text-polar-ice focus:outline-none focus:border-polar-arctic"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter authorized password"
+                autoComplete="current-password"
+                className="w-full pl-3 pr-10 py-2 rounded-lg bg-polar-bg border border-polar-border text-sm text-polar-ice focus:outline-none focus:border-polar-arctic"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-polar-frost hover:text-polar-ice p-1"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
           {error && (
             <div className="flex items-center gap-2 p-2.5 rounded-lg bg-red-500/15 border border-red-500/40 text-xs text-red-300">
               <ShieldAlert className="w-4 h-4 shrink-0" />
               <span>{error}</span>
+            </div>
+          )}
+
+          {successMsg && (
+            <div className="flex items-center gap-2 p-2.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-xs text-emerald-300">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{successMsg}</span>
             </div>
           )}
 
@@ -108,7 +143,7 @@ export const LoginPage: React.FC = () => {
         </form>
 
         <div className="text-[11px] text-polar-frost/80 border-t border-polar-border pt-4">
-          Authorized RBAC roles: Administrator, Operations Manager, Station Engineer, Logistics Manager, Viewer. Refer to deployment setup documentation for seeded test accounts.
+          Authorized RBAC roles: Administrator, Operations Manager, Station Engineer, Logistics Manager, Viewer. Refer to DEMO_LOGIN_CREDENTIALS.md for demo accounts.
         </div>
       </div>
     </div>
