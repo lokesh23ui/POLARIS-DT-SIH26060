@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { API_BASE, apiFetch, onOfflineQueueChange, setApiConnectivityMode } from '../services/api';
+import { API_BASE, BACKEND_AVAILABLE, apiFetch, onOfflineQueueChange, setApiConnectivityMode } from '../services/api';
 import {
   getQueuedEvents,
   getSyncMeta,
@@ -272,7 +272,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!user) return;
     void refreshCoreData();
 
-    const wsUrl = import.meta.env.VITE_WS_URL || API_BASE;
+    const wsUrl = (import.meta.env.VITE_WS_URL || API_BASE).trim();
+    if (!BACKEND_AVAILABLE || !wsUrl) return;
     const socket = io(wsUrl, { transports: ['websocket', 'polling'] });
     socketRef.current = socket;
 

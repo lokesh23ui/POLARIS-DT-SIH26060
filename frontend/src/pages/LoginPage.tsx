@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock, Radio, ShieldAlert } from 'lucide-react';
+import { AlertCircle, Lock, ShieldAlert } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { BACKEND_AVAILABLE } from '../services/api';
 
 export const LoginPage: React.FC = () => {
   const { login } = useApp();
@@ -29,8 +30,8 @@ export const LoginPage: React.FC = () => {
     <div className="min-h-screen bg-polar-bg flex items-center justify-center p-4">
       <div className="w-full max-w-md polar-panel p-6 md:p-8 space-y-6">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-polar-arctic/15 border border-polar-arctic/40 flex items-center justify-center">
-            <Radio className="w-6 h-6 text-polar-cyan" />
+          <div className="w-11 h-11 rounded-xl bg-polar-arctic/15 border border-polar-arctic/40 flex items-center justify-center p-1.5">
+            <img src="/icon.svg" alt="POLARIS-DT" className="w-full h-full" />
           </div>
           <div>
             <h1 className="text-xl font-bold tracking-wide text-polar-ice">POLARIS-DT</h1>
@@ -47,6 +48,22 @@ export const LoginPage: React.FC = () => {
             All telemetry feeds use simulated demonstration data.
           </p>
         </div>
+
+        {!BACKEND_AVAILABLE && (
+          <div
+            role="status"
+            className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/40 text-xs text-amber-200 flex items-start gap-2.5"
+          >
+            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <div className="font-semibold">Backend Service Unavailable (Static Hosting Mode)</div>
+              <p className="text-amber-100/85 leading-relaxed">
+                This Netlify site currently serves the static PWA frontend only (`VITE_API_URL` is not configured).
+                Authentication, PostgreSQL/SQLite persistence, WebSockets, MQTT telemetry, and simulator APIs require the separate Node.js backend service.
+              </p>
+            </div>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
