@@ -1,0 +1,371 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String
+  permissions String   // JSON array of permission scopes
+  users       User[]
+  createdAt   DateTime @default(now())
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  name         String
+  passwordHash String
+  roleId       String
+  role         Role       @relation(fields: [roleId], references: [id])
+  stationScope String     @default("ALL") // ALL | MAITRI | BHARATI
+  isActive     Boolean    @default(true)
+  auditLogs    AuditLog[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([roleId])
+}
+
+model Station {
+  id              String                @id @default(cuid())
+  code            String                @unique // MAITRI | BHARATI
+  name            String
+  location        String
+  coordinates     String
+  latitude        Float
+  longitude       Float
+  elevationM      Int
+  establishedYear Int
+  capacityWinter  Int
+  capacitySummer  Int
+  waterSource     String
+  status          String                @default("OPERATIONAL") // OPERATIONAL | DEGRADED | ALERT | OFFLINE
+  connectivity    String                @default("ONLINE") // ONLINE | LIMITED | OFFLINE | SYNCING
+  description     String
+  disclaimer      String
+  lastSyncAt      DateTime              @default(now())
+  buildings       Building[]
+  assets          Asset[]
+  sensors         Sensor[]
+  readings        SensorReading[]
+  energyRecords   EnergyRecord[]
+  envRecords      EnvironmentalRecord[]
+  inventoryItems  InventoryItem[]
+  transactions    InventoryTransaction[]
+  resupplyReqs    ResupplyRequest[]
+  maintenanceRecs MaintenanceRecord[]
+  workOrders      WorkOrder[]
+  alerts          Alert[]
+  syncEvents      SyncEvent[]
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+}
+
+model Building {
+  id             String   @id @default(cuid())
+  stationId      String
+  station        Station  @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  code           String   @unique
+  name           String
+  category       String
+  zone           String
+  description    String
+  status         String   @default("NOMINAL") // NOMINAL | WARNING | CRITICAL | MAINTENANCE
+  healthScore    Float    @default(95.0)
+  posX           Float
+  posY           Float
+  posZ           Float
+  width          Float
+  height         Float
+  depth          Float
+  color          String   @default("#38bdf8")
+  isIllustrative Boolean  @default(true)
+  assets         Asset[]
+  sensors        Sensor[]
+  alerts         Alert[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([stationId])
+}
+
+model Asset {
+  id                 String              @id @default(cuid())
+  assetCode          String              @unique
+  stationId          String
+  station            Station             @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  buildingId         String?
+  building           Building?           @relation(fields: [buildingId], references: [id], onDelete: SetNull)
+  name               String
+  category           String
+  location           String
+  status             String              @default("OPERATIONAL") // OPERATIONAL | WARNING | FAULT | MAINTENANCE | STANDBY
+  healthScore        Float               @default(94.0)
+  installDate        DateTime?
+  lastInspection     DateTime?
+  nextMaintenance    DateTime?
+  assignedTechnician String?
+  specsJson          String?
+  sensors            Sensor[]
+  maintenanceRecs    MaintenanceRecord[]
+  workOrders         WorkOrder[]
+  alerts             Alert[]
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@index([stationId, category])
+  @@index([buildingId])
+}
+
+model Sensor {
+  id            String          @id @default(cuid())
+  sensorCode    String          @unique
+  stationId     String
+  station       Station         @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  buildingId    String?
+  building      Building?       @relation(fields: [buildingId], references: [id], onDelete: SetNull)
+  assetId       String?
+  asset         Asset?          @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  name          String
+  type          String
+  unit          String
+  minThreshold  Float
+  maxThreshold  Float
+  warningLow    Float
+  warningHigh   Float
+  isOnline      Boolean         @default(true)
+  isSimulated   Boolean         @default(true)
+  lastValue     Float
+  lastReadingAt DateTime        @default(now())
+  readings      SensorReading[]
+  alerts        Alert[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([stationId, type])
+  @@index([buildingId])
+}
+
+model SensorReading {
+  id          String   @id @default(cuid())
+  sensorId    String
+  sensor      Sensor   @relation(fields: [sensorId], references: [id], onDelete: Cascade)
+  stationId   String
+  station     Station  @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  value       Float
+  unit        String
+  quality     String   @default("GOOD") // GOOD | DEGRADED | FAULT
+  isSimulated Boolean  @default(true)
+  eventId     String?  @unique
+  recordedAt  DateTime @default(now())
+
+  @@index([sensorId, recordedAt])
+  @@index([stationId, recordedAt])
+}
+
+model EnergyRecord {
+  id              String   @id @default(cuid())
+  stationId       String
+  station         Station  @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  generatorStatus String   @default("RUNNING") // RUNNING | STANDBY | FAULT | OFFLINE
+  powerGenKw      Float
+  powerLoadKw     Float
+  fuelLevelPct    Float
+  fuelFlowLph     Float
+  batterySocPct   Float
+  voltageV        Float
+  currentA        Float
+  efficiencyPct   Float
+  isSimulated     Boolean  @default(true)
+  recordedAt      DateTime @default(now())
+
+  @@index([stationId, recordedAt])
+}
+
+model EnvironmentalRecord {
+  id               String   @id @default(cuid())
+  stationId        String
+  station          Station  @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  indoorTempC      Float
+  outdoorTempC     Float
+  humidityPct      Float
+  pressureHpa      Float
+  windSpeedMs      Float
+  windDirDeg       Float
+  snowfallMm       Float    @default(0)
+  waterTempC       Float
+  waterPh          Float
+  waterPressureBar Float
+  isSimulated      Boolean  @default(true)
+  recordedAt       DateTime @default(now())
+
+  @@index([stationId, recordedAt])
+}
+
+model InventoryItem {
+  id                String                 @id @default(cuid())
+  sku               String                 @unique
+  stationId         String
+  station           Station                @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  name              String
+  category          String
+  quantity          Float
+  unit              String
+  minThreshold      Float
+  criticalThreshold Float
+  dailyConsumption  Float                  @default(1.0)
+  expiryDate        DateTime?
+  storageLocation   String
+  status            String                 @default("NORMAL") // NORMAL | LOW STOCK | CRITICAL | EXPIRED
+  transactions      InventoryTransaction[]
+  resupplyRequests  ResupplyRequest[]
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+
+  @@index([stationId, category])
+  @@index([status])
+}
+
+model InventoryTransaction {
+  id          String        @id @default(cuid())
+  itemId      String
+  item        InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  stationId   String
+  station     Station       @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  type        String        // IN | OUT | ADJUST
+  quantity    Float
+  reason      String
+  performedBy String
+  createdAt   DateTime      @default(now())
+
+  @@index([itemId, createdAt])
+  @@index([stationId, createdAt])
+}
+
+model ResupplyRequest {
+  id           String        @id @default(cuid())
+  requestCode  String        @unique
+  stationId    String
+  station      Station       @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  itemId       String
+  item         InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  requestedQty Float
+  priority     String        @default("NORMAL") // LOW | NORMAL | HIGH | URGENT
+  status       String        @default("PENDING") // PENDING | APPROVED | IN_TRANSIT | DELIVERED
+  shipmentRef  String?
+  eta          DateTime?
+  requestedBy  String
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([stationId, status])
+}
+
+model MaintenanceRecord {
+  id          String   @id @default(cuid())
+  assetId     String
+  asset       Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  stationId   String
+  station     Station  @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  type        String   // PREVENTIVE | CORRECTIVE | INSPECTION | CALIBRATION
+  summary     String
+  technician  String
+  notes       String?
+  performedAt DateTime @default(now())
+
+  @@index([assetId, performedAt])
+  @@index([stationId, performedAt])
+}
+
+model WorkOrder {
+  id          String    @id @default(cuid())
+  woCode      String    @unique
+  stationId   String
+  station     Station   @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  assetId     String
+  asset       Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  priority    String    @default("MEDIUM") // LOW | MEDIUM | HIGH | CRITICAL
+  status      String    @default("OPEN") // OPEN | IN_PROGRESS | COMPLETED | DEFERRED
+  assignedTo  String
+  dueDate     DateTime
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([stationId, status])
+  @@index([assetId])
+}
+
+model Alert {
+  id                String    @id @default(cuid())
+  alertCode         String    @unique
+  stationId         String
+  station           Station   @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  buildingId        String?
+  building          Building? @relation(fields: [buildingId], references: [id], onDelete: SetNull)
+  assetId           String?
+  asset             Asset?    @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  sensorId          String?
+  sensor            Sensor?   @relation(fields: [sensorId], references: [id], onDelete: SetNull)
+  type              String
+  severity          String    // INFO | WARNING | CRITICAL
+  title             String
+  description       String
+  currentValue      String
+  thresholdValue    String
+  recommendedAction String
+  status            String    @default("ACTIVE") // ACTIVE | ACKNOWLEDGED | RESOLVED
+  acknowledgedBy    String?
+  assignedTo        String?
+  resolvedBy        String?
+  createdAt         DateTime  @default(now())
+  acknowledgedAt    DateTime?
+  resolvedAt        DateTime?
+
+  @@index([stationId, status])
+  @@index([severity, status])
+}
+
+model SyncEvent {
+  id              String    @id @default(cuid())
+  eventId         String    @unique
+  stationId       String
+  station         Station   @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  source          String    // EDGE_GATEWAY | CLIENT_OFFLINE | SIMULATOR
+  entityType      String
+  payloadJson     String
+  status          String    @default("QUEUED") // QUEUED | SYNCED | FAILED | CONFLICT
+  retryCount      Int       @default(0)
+  errorMessage    String?
+  conflictNote    String?
+  clientTimestamp DateTime
+  syncedAt        DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([stationId, status])
+  @@index([createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userEmail String
+  role      String
+  action    String
+  resource  String
+  details   String
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
+}
